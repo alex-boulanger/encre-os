@@ -8,7 +8,7 @@ mkdir -p $OUT
 
 # Start from Quill's config, then make it ours.
 sed -E \
-    -e 's|^CONFIG_LOCALVERSION=.*|CONFIG_LOCALVERSION="-encre"|' \
+    -e 's|^CONFIG_LOCALVERSION=.*|CONFIG_LOCALVERSION="-encrier"|' \
     -e 's|^CONFIG_INITRAMFS_SOURCE=.*|CONFIG_INITRAMFS_SOURCE=""|' \
     -e 's|^CONFIG_CMDLINE_FORCE=y|# CONFIG_CMDLINE_FORCE is not set|' \
     -e 's|^# CONFIG_CMDLINE_FROM_BOOTLOADER is not set|CONFIG_CMDLINE_FROM_BOOTLOADER=y|' \

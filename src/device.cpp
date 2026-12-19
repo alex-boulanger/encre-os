@@ -1,4 +1,4 @@
-#include "kobo.h"
+#include "device.h"
 
 #include <fcntl.h>
 #include <poll.h>
@@ -9,23 +9,8 @@
 #include <cstdlib>
 #include <ctime>
 
-static bool nickel_runs() { return system("pkill -0 nickel") == 0; }
-
-bool stop_nickel() {
-    // List taken from KOReader's method, limited to what exists on this model.
-    system("killall -q -TERM nickel hindenburg sickel fickel");
-    for (int i = 0; i < 16 && nickel_runs(); i++) usleep(250000);
-    if (nickel_runs()) {
-        system("killall -q -KILL nickel");
-        sleep(1);
-    }
-    // With no reader left, this pipe would block system scripts writing to it.
-    unlink("/tmp/nickel-hardware-status");
-    return !nickel_runs();
-}
-
 bool light_off() {
-    const int FRONT_LIGHT_SET = 241;  // Kobo driver command, 0 = off
+    const int FRONT_LIGHT_SET = 241;  // driver command, 0 = off
     int fd = open("/dev/ntx_io", O_RDWR | O_CLOEXEC);
     bool ok = fd >= 0 && ioctl(fd, FRONT_LIGHT_SET, 0) >= 0;
     if (!ok) perror("front light");
@@ -65,7 +50,7 @@ bool button_wait(int seconds) {
     }
 }
 
-void reboot_to_nickel() {
+void reboot_device() {
     printf("rebooting\n");
     sync();
     execl("/sbin/reboot", "reboot", (char*)nullptr);

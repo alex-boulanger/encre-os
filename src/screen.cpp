@@ -32,7 +32,7 @@ static const uint32_t WAVEFORM_GC16 = 2;         // 16 gray levels, best quality
 static const uint32_t UPDATE_FULL = 1;           // full flash, clears ghosting
 static const int TEMP_USE_AMBIENT = 0x1000;      // the driver reads the temperature itself
 
-// Nickel normally does this. On our own system the screen starts in another mode.
+// The screen does not start in the mode we want after boot.
 static void set_mode(int fd, fb_var_screeninfo& var) {
     for (uint32_t rotate : {3u, 1u}) {  // some Kobo kernels swap the two portrait modes
         var.bits_per_pixel = 32;

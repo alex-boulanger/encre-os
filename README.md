@@ -6,8 +6,8 @@ frame. It draws, sets an alarm, sleeps, and wakes up to draw again. Fully offlin
 This is a learning project: the goal is to understand how an OS and a kernel
 work, from the bootloader to the application.
 
-> **Status: work in progress.** The artwork loop works on the stock Kobo system.
-> encre-os itself has not booted on the device yet.
+> **Status: work in progress.** encre-os boots on the device, with our own kernel,
+> and shows a test image. The real artworks and the settings screen come next.
 
 ## Hardware
 
@@ -47,8 +47,8 @@ make image               # build the system and the card image
 make flash DISK=diskN    # write it to the card (erases everything on it)
 ```
 
-`make kernel` compiles our own kernel. Use it with
-`make image KERNEL=build/uImage`.
+Run `make kernel` once before the first image: it compiles our own kernel, which
+takes a while.
 
 ## Do not share
 

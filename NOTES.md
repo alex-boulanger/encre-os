@@ -49,42 +49,42 @@ encre-os : boot ROM → U-Boot → kernel → init → encre
 3. Le **kernel** ouvre cette partition et lance `/sbin/init`.
 4. **`init`** prépare `/proc`, `/sys` et `/dev`, puis lance l'application.
 
-Sans `init`, le kernel s'arrête : *No init found*. Le `rcS` de Kobo fait la même chose
+Sans `init`, le kernel s'arrête : _No init found_. Le `rcS` de Kobo fait la même chose
 que notre `init`, en plus long.
 
 ## Lexique pour dev web
 
-| Terme                 | En bref                                            | Équivalent approximatif          |
-| --------------------- | -------------------------------------------------- | -------------------------------- |
-| Kernel                | pilote le matériel                                 | ce qu'il y a derrière `fetch()`  |
-| Driver                | la partie du kernel qui gère un composant          | un connecteur                    |
-| Nickel                | l'app de lecture de Kobo, pas l'OS                 | l'app lancée au démarrage        |
-| NickelMenu            | un mod qui ajoute des boutons à Nickel             | une extension Chrome             |
-| BusyBox               | `ls`, `cat`, `sh`... en un seul binaire            | les outils du shell              |
-| `/dev`, `/sys`        | des portes vers le kernel, pas de vrais fichiers   | des routes d'API                 |
-| `init`                | le premier programme lancé, parent de tous         | le point d'entrée, `index.js`    |
-| U-Boot                | charge le kernel au démarrage                      | ce qui lance le serveur          |
-| Système de fichiers racine | le dossier `/` complet d'un OS                | l'image Docker sans le kernel    |
-| Waveforms             | comment faire passer l'encre du blanc au noir      | rien d'équivalent                |
-| Framebuffer           | l'écran sous forme de tableau de pixels            | un `<canvas>`                    |
-| RTC                   | la puce horloge, qui tourne pendant la veille      | un `setTimeout` matériel         |
-| Compilation croisée   | compiler sur Mac pour un processeur ARM            | un build pour une autre cible    |
-| Binaire statique      | embarque toutes ses dépendances                    | un bundle sans `node_modules`    |
+| Terme                      | En bref                                          | Équivalent approximatif         |
+| -------------------------- | ------------------------------------------------ | ------------------------------- |
+| Kernel                     | pilote le matériel                               | ce qu'il y a derrière `fetch()` |
+| Driver                     | la partie du kernel qui gère un composant        | un connecteur                   |
+| Nickel                     | l'app de lecture de Kobo, pas l'OS               | l'app lancée au démarrage       |
+| NickelMenu                 | un mod qui ajoute des boutons à Nickel           | une extension Chrome            |
+| BusyBox                    | `ls`, `cat`, `sh`... en un seul binaire          | les outils du shell             |
+| `/dev`, `/sys`             | des portes vers le kernel, pas de vrais fichiers | des routes d'API                |
+| `init`                     | le premier programme lancé, parent de tous       | le point d'entrée, `index.js`   |
+| U-Boot                     | charge le kernel au démarrage                    | ce qui lance le serveur         |
+| Système de fichiers racine | le dossier `/` complet d'un OS                   | l'image Docker sans le kernel   |
+| Waveforms                  | comment faire passer l'encre du blanc au noir    | rien d'équivalent               |
+| Framebuffer                | l'écran sous forme de tableau de pixels          | un `<canvas>`                   |
+| RTC                        | la puce horloge, qui tourne pendant la veille    | un `setTimeout` matériel        |
+| Compilation croisée        | compiler sur Mac pour un processeur ARM          | un build pour une autre cible   |
+| Binaire statique           | embarque toutes ses dépendances                  | un bundle sans `node_modules`   |
 
 ## Parler au matériel
 
-| Besoin                    | Fichier                               |
-| ------------------------- | ------------------------------------- |
-| Dessiner                  | `/dev/fb0`                            |
-| Lire l'heure              | `/sys/class/rtc/rtc0/since_epoch`     |
-| Programmer un réveil      | `/sys/class/rtc/rtc0/wakealarm`       |
-| Dormir (écrire `mem`)     | `/sys/power/state`                    |
+| Besoin                     | Fichier                                |
+| -------------------------- | -------------------------------------- |
+| Dessiner                   | `/dev/fb0`                             |
+| Lire l'heure               | `/sys/class/rtc/rtc0/since_epoch`      |
+| Programmer un réveil       | `/sys/class/rtc/rtc0/wakealarm`        |
+| Dormir (écrire `mem`)      | `/sys/power/state`                     |
 | Lire l'état de la batterie | `/sys/class/power_supply/mc13892_bat/` |
 
 ## Ce que j'ai appris en me trompant
 
 1. **758 ≠ 768.** L'écran affiche 758 px de large, mais chaque ligne en occupe 768 en
-   mémoire (le *stride*).
+   mémoire (le _stride_).
 2. **Changer les pixels ne suffit pas.** Sur de l'e-ink, il faut aussi demander un
    rafraîchissement. Ensuite, l'image reste sans consommer d'énergie.
 3. **Un seul driver peut bloquer la veille.** Ici, l'écran : son alimentation met
@@ -112,7 +112,7 @@ Le tableau, sur le système Kobo :
 Notre OS :
 
 - [x] Un système minimal (1,5 Mo, contre 173 Mo chez Kobo), essayé dans Docker
-- [x] Notre kernel compilé : `3.0.35-encre`, 1,8 Mo, jamais démarré
+- [x] Notre kernel compilé : `3.0.35-encrier`, 1,8 Mo, jamais démarré
 - [ ] Démarrer notre système avec le kernel Kobo
 - [ ] Démarrer notre système avec notre kernel
 - [ ] Un terminal par USB pour débugger

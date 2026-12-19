@@ -25,6 +25,7 @@ mkfs.vfat -n ENCRE /tmp/p2 >/dev/null
 # Hidden area, then our partition table, then the partitions.
 dd if="$BACKUP" of=$IMG bs=1M count=24 2>/dev/null
 if [ -n "$KERNEL" ]; then
+    [ -f "$KERNEL" ] || { echo "no kernel, run: make kernel"; exit 1; }
     [ "$(wc -c < "$KERNEL")" -lt 8388608 ] || { echo "kernel too big"; exit 1; }
     dd if="$KERNEL" of=$IMG bs=1M seek=1 conv=notrunc 2>/dev/null
 fi

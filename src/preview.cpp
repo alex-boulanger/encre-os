@@ -1,11 +1,11 @@
 // On the Mac: writes the artwork to a PGM image instead of displaying it.
 #include <cstdio>
-#include "art.h"
+#include "views/artwork.h"
 
 int main(int argc, char** argv) {
     if (argc != 2) { fprintf(stderr, "usage: preview output.pgm\n"); return 1; }
     Canvas canvas(SCREEN_WIDTH, SCREEN_HEIGHT);
-    draw_art(canvas);
+    draw_artwork_view(canvas, "19/12", "100%");
     FILE* f = fopen(argv[1], "wb");
     if (!f) { perror(argv[1]); return 1; }
     fprintf(f, "P5\n%d %d\n255\n", canvas.width, canvas.height);

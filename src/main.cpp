@@ -1,33 +1,38 @@
-// encre: stops Nickel, then loops draw -> sleep -> wake.
-// Usage: encre [seconds between two drawings]
-// Power button: reboots to Nickel.
-#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
-#include <unistd.h>
-#include "art.h"
-#include "kobo.h"
+#include <string>
+#include "views/artwork.h"
+#include "device.h"
 #include "power.h"
 #include "screen.h"
 
+// Today, like "19/12", in the time zone set by os/init.
+static std::string date_label() {
+    time_t now = rtc_now();
+    char text[16];
+    strftime(text, sizeof text, "%d/%m", localtime(&now));
+    return text;
+}
+
+// Like "92%" while charging, "" otherwise.
+static std::string battery_label() {
+    int percent = battery_percent();
+    // The gauge reads 0 for a few seconds after boot: better show nothing.
+    if (battery_status() != "Charging" || percent <= 0) return "";
+    return std::to_string(percent) + "%";
+}
+
 // Temporary: image inverted every other cycle, plus one dot per cycle at the top left.
-static Canvas make_image(int cycle) {
+static Canvas make_image(int cycle, const std::string& battery) {
     Canvas canvas(SCREEN_WIDTH, SCREEN_HEIGHT);
-    draw_art(canvas);
+    draw_artwork_view(canvas, date_label(), battery);
     for (int i = 0; i < cycle && i < 30; i++)
         for (int y = 0; y < 12; y++)
             for (int x = 0; x < 12; x++) canvas.set(40 + (i % 10) * 24 + x, 40 + (i / 10) * 24 + y, 0);
     if (cycle % 2 == 0)
         for (auto& pixel : canvas.pixels) pixel = 255 - pixel;
     return canvas;
-}
-
-// Blank the screen right away to acknowledge the press, then reboot.
-static int quit() {
-    screen_show(Canvas(SCREEN_WIDTH, SCREEN_HEIGHT));
-    reboot_to_nickel();
-    return 1;  // only reached if the reboot failed
 }
 
 static void log_line(int cycle, const char* text) {
@@ -37,45 +42,58 @@ static void log_line(int cycle, const char* text) {
     printf("[%s UTC] cycle %d, battery %d%% %s : %s\n", clock, cycle, battery_percent(), battery_status().c_str(), text);
 }
 
+enum class Next { Artwork, Redraw, Quit };
+
+// Shows one image, then sleeps until `target`. Returns early to redraw the same
+// artwork when the battery text changes: cable plugged or unplugged.
+static Next show_and_sleep(int cycle, long target) {
+    const std::string battery = battery_label();
+    if (!screen_show(make_image(cycle, battery))) return Next::Quit;
+
+    // The screen's power supply takes a few seconds to shut down after drawing.
+    // Until then the kernel refuses to sleep ("waiting for VEE stable").
+    if (button_wait(10)) return Next::Quit;
+    log_line(cycle, "image shown, going to sleep");
+
+    while (battery_label() == battery) {
+        Wake wake = sleep_until(target);
+        if (wake == Wake::Alarm) {
+            log_line(cycle, "woke up on time");
+            return button_wait(0) ? Next::Quit : Next::Artwork;
+        }
+        if (wake == Wake::Refused) {
+            log_line(cycle, "cannot sleep, waiting awake");
+            long left = target - rtc_now();
+            return button_wait(left > 0 ? int(left) : 0) ? Next::Quit : Next::Artwork;
+        }
+        log_line(cycle, "woke up early");
+        if (button_wait(1)) return Next::Quit;
+        if (battery_label() != battery) break;
+        if (button_wait(9)) return Next::Quit;  // time to press the button (again)
+    }
+    log_line(cycle, "battery text changed, drawing again");
+    return Next::Redraw;
+}
+
 int main(int argc, char** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);  // write the log immediately
-    signal(SIGHUP, SIG_IGN);              // survive the death of Nickel, which launched us
-    setsid();
 
     long interval = argc > 1 ? atol(argv[1]) : 86400;
     if (interval < 30) { printf("interval too short\n"); return 1; }
-    // Without the button or the clock there is no way back: leave Nickel alone.
     if (!button_open() || rtc_now() <= 0) return 1;
 
     log_line(0, "starting");
-    if (!stop_nickel()) { printf("Nickel does not stop\n"); reboot_to_nickel(); return 1; }
-    log_line(0, "Nickel stopped, remaining processes:");
-    system("ps | grep -v '\\['");
     light_off();
 
-    for (int cycle = 1;; cycle++) {
+    Next next = Next::Artwork;
+    for (int cycle = 1; next != Next::Quit; cycle++) {
         long target = rtc_now() + interval;
-        if (!screen_show(make_image(cycle))) break;
-        // The screen's power supply takes a few seconds to shut down after drawing.
-        // Until then the kernel refuses to sleep ("waiting for VEE stable").
-        if (button_wait(10)) { log_line(cycle, "button pressed"); return quit(); }
-        log_line(cycle, "image shown, going to sleep");
-
-        // Sleep until the target time, even if something wakes us on the way.
-        while (true) {
-            Wake wake = sleep_until(target);
-            log_line(cycle, wake == Wake::Alarm ? "woke up on time"
-                          : wake == Wake::Early ? "woke up early" : "cannot sleep, waiting awake");
-            // Early wake: allow 10 s to press the button (again).
-            long left = target - rtc_now();
-            int listen = wake == Wake::Alarm ? 0 : wake == Wake::Early ? 10 : int(left > 0 ? left : 0);
-            if (button_wait(listen)) {
-                log_line(cycle, "button pressed");
-                return quit();
-            }
-            if (wake != Wake::Early) break;
-        }
+        do next = show_and_sleep(cycle, target); while (next == Next::Redraw);
     }
-    reboot_to_nickel();
-    return 1;
+
+    // Blank the screen right away to acknowledge the press, then reboot.
+    log_line(0, "button pressed or screen error, rebooting");
+    screen_show(Canvas(SCREEN_WIDTH, SCREEN_HEIGHT));
+    reboot_device();
+    return 1;  // only reached if the reboot failed
 }

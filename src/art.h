@@ -16,8 +16,4 @@ inline void draw_art(Canvas& c) {
             c.set(x, y, uint8_t(255 * (1 - ink)));
         }
     }
-
-    // Small square, bottom right: orientation marker, future spot for the date.
-    for (int y = c.height - 60; y < c.height - 40; y++)
-        for (int x = c.width - 60; x < c.width - 40; x++) c.set(x, y, 0);
 }

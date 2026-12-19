@@ -2,27 +2,32 @@
 # Usual path: make flash DISK=disk18 (rebuilds everything first)
 
 TOOLCHAIN := encre-toolchain
-FLAGS := -std=c++17 -O2 -Wall -Wextra
+FLAGS := -std=c++17 -O2 -Wall -Wextra -Ibuild -isystem third_party
 BACKUP := $(HOME)/kobo-backup/kobo-original.img
+# Our kernel, from make kernel. Set KERNEL= (empty) to fall back to the one in the backup.
+KERNEL := build/uImage
 ARM_RUN := docker run --rm --platform linux/arm/v7 -v "$(CURDIR)":/work -w /work
 
 # --- The artwork, on the Mac
 
 # Draw the artwork to build/preview.png
-preview:
-	mkdir -p build
-	clang++ $(FLAGS) src/preview.cpp -o build/preview
+preview: font
+	clang++ $(FLAGS) src/preview.cpp src/text.cpp -o build/preview
 	build/preview build/preview.pgm
 	sips -s format png build/preview.pgm --out build/preview.png
+
+# Turn the font into C++ code, so that it ends up inside the binary
+font:
+	mkdir -p build
+	cd assets && xxd -i font.ttf | sed 's/^unsigned/static const unsigned/' > ../build/font.h
 
 # --- The system
 
 # Compile the encre application for the Kobo
-app:
-	mkdir -p build
+app: font
 	docker build --platform linux/arm/v7 -t $(TOOLCHAIN) toolchain
 	$(ARM_RUN) $(TOOLCHAIN) g++ $(FLAGS) -static -s \
-		src/main.cpp src/screen.cpp src/power.cpp src/kobo.cpp -o build/encre
+		src/main.cpp src/screen.cpp src/power.cpp src/device.cpp src/text.cpp -o build/encre
 
 # Assemble our root filesystem: init, BusyBox and encre
 os: app
@@ -42,7 +47,7 @@ kernel:
 
 # --- The card
 
-# Build the microSD image. KERNEL=build/uImage uses our kernel instead of Kobo's
+# Build the microSD image
 image: os
 	$(ARM_RUN) -v "$(BACKUP)":/backup.img:ro $(TOOLCHAIN) sh os/image.sh /backup.img $(KERNEL)
 
@@ -50,4 +55,4 @@ image: os
 flash: image
 	@sh os/flash.sh $(DISK)
 
-.PHONY: preview app os os-shell kernel image flash
+.PHONY: preview font app os os-shell kernel image flash

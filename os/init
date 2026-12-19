@@ -2,6 +2,9 @@
 # First program started by the kernel: it is always process number 1.
 # If it exits, the kernel panics: there is no OS without init.
 export PATH=/bin:/sbin
+# The clock runs in UTC. Paris: +1 in winter, +2 from the last Sunday of March
+# to the last Sunday of October.
+export TZ=CET-1CEST,M3.5.0,M10.5.0/3
 
 # 1. Open the doors to the kernel (Docker already did it on the Mac).
 mountpoint -q /proc || mount -t proc proc /proc
