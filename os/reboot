@@ -1,0 +1,6 @@
+#!/bin/sh
+# We have no service manager to notify: save, unmount, and ask the kernel directly.
+sync
+exec > /dev/console 2>&1
+umount /data
+exec /bin/busybox reboot -f

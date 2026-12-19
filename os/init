@@ -1,0 +1,32 @@
+#!/bin/sh
+# First program started by the kernel: it is always process number 1.
+# If it exits, the kernel panics: there is no OS without init.
+export PATH=/bin:/sbin
+
+# 1. Open the doors to the kernel (Docker already did it on the Mac).
+mountpoint -q /proc || mount -t proc proc /proc
+mountpoint -q /sys  || mount -t sysfs sysfs /sys
+mountpoint -q /tmp  || mount -t tmpfs tmpfs /tmp
+
+# 2. Device files. Ask the kernel to create them, or do it ourselves with mdev.
+if ! mountpoint -q /dev; then
+    mount -t devtmpfs devtmpfs /dev || { mount -t tmpfs tmpfs /dev; mdev -s; }
+fi
+
+# 3. The partition readable from a computer: logs now, settings later.
+mount -t vfat /dev/mmcblk0p2 /data || echo "no data partition"
+{
+    echo "Welcome to encre-os"
+    echo "kernel $(uname -r), init = process $$"
+    ls /dev
+    dmesg
+} > /data/boot.log 2>&1
+sync
+
+# 4. Keep the application alive: if it stops, start it again.
+while true; do
+    encre 60 >> /data/encre.log 2>&1
+    echo "encre stopped with code $?" | tee -a /data/encre.log
+    sync
+    sleep 5
+done
