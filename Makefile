@@ -10,12 +10,15 @@ ARM_RUN := docker run --rm --platform linux/arm/v7 -v "$(CURDIR)":/work -w /work
 
 # --- The artwork, on the Mac
 
-# Draw both screens to build/artwork.png and build/settings.png
+# Draw the screens to build/artwork.png and build/settings.png, and a gray test card.
+# The seed is today by default. Try others: make preview SEED=42
+SEED := $(shell date +%Y%m%d00)
 preview: font
 	clang++ $(FLAGS) src/preview.cpp src/text.cpp -o build/preview
-	build/preview build
+	build/preview build $(SEED)
 	sips -s format png build/artwork.pgm --out build/artwork.png
 	sips -s format png build/settings.pgm --out build/settings.png
+	sips -s format png build/grays.pgm --out build/grays.png
 
 # Turn the font into C++ code, so that it ends up inside the binary
 font:

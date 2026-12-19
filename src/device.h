@@ -17,4 +17,8 @@ void touch_forget();  // ignores the taps made before now
 // Returns Input::None when the time is up.
 Input input_wait(int seconds, bool touch);
 
+// Waits too, but returns true as soon as the button has something to say, and
+// leaves it for input_wait to read.
+bool button_waiting(int seconds);
+
 void power_off();

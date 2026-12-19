@@ -43,6 +43,7 @@ original card safe: it is the way back to a normal e-reader.
 
 ```sh
 make preview             # draw both screens on the Mac: build/*.png
+make preview SEED=42     # same, with another artwork
 make image               # build the system and the card image
 make flash DISK=diskN    # write it to the card (erases everything on it)
 ```

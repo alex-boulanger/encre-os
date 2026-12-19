@@ -1,4 +1,5 @@
 #include "power.h"
+#include "device.h"
 
 #include <fcntl.h>
 #include <sys/klog.h>
@@ -61,24 +62,30 @@ static void print_kernel_log() {
     printf("--- kernel\n%.*s\n--- end kernel\n", n - start, buffer + start);
 }
 
-// A single attempt. Returns false if the kernel refuses.
-static bool try_sleep(long target) {
+enum class Attempt { Slept, Refused, Button };
+
+static Attempt try_sleep(long target) {
     // Warn the Kobo drivers, then give them 2 s (KOReader's method).
-    if (!write_text(POWER_EXTENDED, "1")) return false;
-    sleep(2);
+    if (!write_text(POWER_EXTENDED, "1")) return Attempt::Refused;
+    button_waiting(2);
 
     // Never fall asleep without a confirmed alarm.
-    bool ok = set_alarm(target);
-    if (ok) {
-        sync();  // flush everything to the card before sleeping
-        ok = write_text(POWER_STATE, "mem");  // <- the machine sleeps on this line
-    } else {
+    Attempt result = Attempt::Refused;
+    if (!set_alarm(target)) {
         printf("alarm not set\n");
+    } else {
+        sync();  // flush everything to the card before sleeping
+        // A press in the last 2 seconds would be forgotten until the next wake up.
+        if (button_waiting(0)) {
+            result = Attempt::Button;
+        } else if (write_text(POWER_STATE, "mem")) {  // <- the machine sleeps on this line
+            result = Attempt::Slept;
+        }
     }
 
     write_text(POWER_EXTENDED, "0");
     usleep(100000);
-    return ok;
+    return result;
 }
 
 Wake sleep_until(long target) {
@@ -86,13 +93,14 @@ Wake sleep_until(long target) {
     for (int attempt = 1; attempt <= 6; attempt++) {
         long left = target - rtc_now();
         if (left < 10) {  // too short to sleep: just wait
-            if (left > 0) sleep(left);
-            return Wake::Alarm;
+            return left > 0 && button_waiting(int(left)) ? Wake::Early : Wake::Alarm;
         }
-        if (try_sleep(target)) return rtc_now() >= target - 1 ? Wake::Alarm : Wake::Early;
+        Attempt result = try_sleep(target);
+        if (result == Attempt::Button) return Wake::Early;
+        if (result == Attempt::Slept) return rtc_now() >= target - 1 ? Wake::Alarm : Wake::Early;
         printf("sleep refused (attempt %d)\n", attempt);
         if (attempt > 1) print_kernel_log();  // a single refusal is common
-        sleep(10);
+        if (button_waiting(10)) return Wake::Early;
     }
     return Wake::Refused;
 }

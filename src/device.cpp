@@ -64,6 +64,11 @@ static void wait_for_data(bool touch, long ms) {
         if (files[i].revents & (POLLERR | POLLHUP | POLLNVAL)) sleep(1);  // never spin on a broken file
 }
 
+bool button_waiting(int seconds) {
+    pollfd button{button_fd, POLLIN, 0};
+    return poll(&button, 1, seconds * 1000) > 0 && (button.revents & POLLIN);
+}
+
 // Looks for the next key event of the power button: 1 = pressed, 0 = released.
 static bool read_button(int value) {
     InputEvent event;
@@ -117,6 +122,7 @@ Input input_wait(int seconds, bool touch) {
         if (read_button(1)) {
             blink_twice();  // right away: the e-ink screen takes a moment to react
             input.kind = press_length();
+            printf("button: %s press\n", input.kind == Input::LongPress ? "long" : "short");
             return input;
         }
         if (touch && read_tap(input)) return input;
