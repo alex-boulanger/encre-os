@@ -10,11 +10,12 @@ ARM_RUN := docker run --rm --platform linux/arm/v7 -v "$(CURDIR)":/work -w /work
 
 # --- The artwork, on the Mac
 
-# Draw the artwork to build/preview.png
+# Draw both screens to build/artwork.png and build/settings.png
 preview: font
 	clang++ $(FLAGS) src/preview.cpp src/text.cpp -o build/preview
-	build/preview build/preview.pgm
-	sips -s format png build/preview.pgm --out build/preview.png
+	build/preview build
+	sips -s format png build/artwork.pgm --out build/artwork.png
+	sips -s format png build/settings.pgm --out build/settings.png
 
 # Turn the font into C++ code, so that it ends up inside the binary
 font:

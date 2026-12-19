@@ -28,7 +28,7 @@ sync
 
 # 4. Keep the application alive: if it stops, start it again.
 while true; do
-    encre 60 >> /data/encre.log 2>&1
+    encre >> /data/encre.log 2>&1
     echo "encre stopped with code $?" | tee -a /data/encre.log
     sync
     sleep 5

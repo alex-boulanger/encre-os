@@ -3,8 +3,10 @@
 #include <ctime>
 #include <string>
 #include "views/artwork.h"
+#include "views/settings.h"
 #include "device.h"
 #include "power.h"
+#include "schedule.h"
 #include "screen.h"
 
 // Today, like "19/12", in the time zone set by os/init.
@@ -24,9 +26,9 @@ static std::string battery_label() {
 }
 
 // Temporary: image inverted every other cycle, plus one dot per cycle at the top left.
-static Canvas make_image(int cycle, const std::string& battery) {
+static Canvas make_image(int cycle, const std::string& date, const std::string& battery) {
     Canvas canvas(SCREEN_WIDTH, SCREEN_HEIGHT);
-    draw_artwork_view(canvas, date_label(), battery);
+    draw_artwork_view(canvas, date, battery);
     for (int i = 0; i < cycle && i < 30; i++)
         for (int y = 0; y < 12; y++)
             for (int x = 0; x < 12; x++) canvas.set(40 + (i % 10) * 24 + x, 40 + (i / 10) * 24 + y, 0);
@@ -42,58 +44,96 @@ static void log_line(int cycle, const char* text) {
     printf("[%s UTC] cycle %d, battery %d%% %s : %s\n", clock, cycle, battery_percent(), battery_status().c_str(), text);
 }
 
-enum class Next { Artwork, Redraw, Quit };
+// What to do after the current screen.
+enum class Next { Settings, Artwork, Redraw, PowerOff, Error };
+
+static Next after_press(Input::Kind press) {
+    return press == Input::LongPress ? Next::PowerOff : Next::Settings;
+}
+
+// The settings screen: every tap changes `settings`, then everything is drawn again.
+static Next show_settings(Settings& settings) {
+    log_line(0, "settings screen");
+    touch_forget();
+    while (true) {
+        Canvas canvas(SCREEN_WIDTH, SCREEN_HEIGHT);
+        draw_settings_view(canvas, settings);
+        if (!screen_show(canvas)) return Next::Error;
+
+        for (bool changed = false; !changed;) {
+            Input input = input_wait(3600, true);
+            if (input.kind == Input::LongPress) return Next::PowerOff;
+            if (input.kind != Input::Tap) continue;
+            if (START_BUTTON.contains(input.x, input.y)) return Next::Artwork;
+            changed = tap_settings(settings, input.x, input.y);
+        }
+    }
+}
 
 // Shows one image, then sleeps until `target`. Returns early to redraw the same
 // artwork when the battery text changes: cable plugged or unplugged.
-static Next show_and_sleep(int cycle, long target) {
+static Next show_artwork(int cycle, long target, const Settings& settings) {
     const std::string battery = battery_label();
-    if (!screen_show(make_image(cycle, battery))) return Next::Quit;
+    const std::string date = settings.show_date ? date_label() : "";
+    if (!screen_show(make_image(cycle, date, battery))) return Next::Error;
 
     // The screen's power supply takes a few seconds to shut down after drawing.
     // Until then the kernel refuses to sleep ("waiting for VEE stable").
-    if (button_wait(10)) return Next::Quit;
+    Input input = input_wait(10, false);
+    if (input.kind != Input::None) return after_press(input.kind);
     log_line(cycle, "image shown, going to sleep");
 
     while (battery_label() == battery) {
         Wake wake = sleep_until(target);
-        if (wake == Wake::Alarm) {
-            log_line(cycle, "woke up on time");
-            return button_wait(0) ? Next::Quit : Next::Artwork;
-        }
-        if (wake == Wake::Refused) {
-            log_line(cycle, "cannot sleep, waiting awake");
-            long left = target - rtc_now();
-            return button_wait(left > 0 ? int(left) : 0) ? Next::Quit : Next::Artwork;
-        }
-        log_line(cycle, "woke up early");
-        if (button_wait(1)) return Next::Quit;
+        log_line(cycle, wake == Wake::Alarm ? "woke up on time"
+                      : wake == Wake::Early ? "woke up early" : "cannot sleep, trying again in a minute");
+        input = input_wait(wake == Wake::Alarm ? 0 : 1, false);
+        if (input.kind != Input::None) return after_press(input.kind);
+        if (wake == Wake::Alarm) return Next::Artwork;
         if (battery_label() != battery) break;
-        if (button_wait(9)) return Next::Quit;  // time to press the button (again)
+
+        // Time to press the button (again).
+        input = input_wait(wake == Wake::Early ? 9 : 60, false);
+        if (input.kind != Input::None) return after_press(input.kind);
     }
+    // Only when the cable is plugged in, not each time the percentage changes.
+    if (battery.empty() && !battery_label().empty()) blink_twice();
     log_line(cycle, "battery text changed, drawing again");
     return Next::Redraw;
 }
 
+// Usage: encre [seconds]. With a number, the artwork changes at that interval
+// instead of following the settings: handy for tests.
 int main(int argc, char** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);  // write the log immediately
 
-    long interval = argc > 1 ? atol(argv[1]) : 86400;
-    if (interval < 30) { printf("interval too short\n"); return 1; }
+    long test_interval = argc > 1 ? atol(argv[1]) : 0;
+    if (argc > 1 && test_interval < 30) { printf("interval too short\n"); return 1; }
     if (!button_open() || rtc_now() <= 0) return 1;
 
     log_line(0, "starting");
     light_off();
+    blink_off();
 
-    Next next = Next::Artwork;
-    for (int cycle = 1; next != Next::Quit; cycle++) {
-        long target = rtc_now() + interval;
-        do next = show_and_sleep(cycle, target); while (next == Next::Redraw);
+    Settings settings;
+    const bool has_touch = touch_open();
+    Next next = has_touch ? Next::Settings : Next::Artwork;
+    int cycle = 0;
+    long target = 0;
+    while (next != Next::PowerOff && next != Next::Error) {
+        if (next == Next::Settings && has_touch) { next = show_settings(settings); continue; }
+        if (next != Next::Redraw) {
+            cycle++;
+            long now = rtc_now();
+            target = test_interval ? now + test_interval : next_refresh(now, settings.refresh);
+        }
+        next = show_artwork(cycle, target, settings);
     }
 
-    // Blank the screen right away to acknowledge the press, then reboot.
-    log_line(0, "button pressed or screen error, rebooting");
+    if (next == Next::Error) { log_line(cycle, "screen error"); return 1; }  // init starts us again
+    // Blank the screen right away to acknowledge the press.
+    log_line(cycle, "long press, powering off");
     screen_show(Canvas(SCREEN_WIDTH, SCREEN_HEIGHT));
-    reboot_device();
-    return 1;  // only reached if the reboot failed
+    power_off();
+    return 1;  // only reached if it failed
 }

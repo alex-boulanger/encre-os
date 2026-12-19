@@ -1,0 +1,6 @@
+#!/bin/sh
+# Same as reboot, but asks the kernel to cut the power.
+sync
+exec > /dev/console 2>&1
+umount /data
+exec /bin/busybox poweroff -f

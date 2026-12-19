@@ -17,7 +17,8 @@ cp os/init $ROOT/sbin/init
 cp build/encre $ROOT/bin/encre
 cp os/mdev.conf $ROOT/etc/mdev.conf
 cp os/reboot $ROOT/sbin/reboot
-chmod 755 $ROOT/sbin/init $ROOT/sbin/reboot $ROOT/bin/encre
+cp os/poweroff $ROOT/sbin/poweroff
+chmod 755 $ROOT/sbin/init $ROOT/sbin/reboot $ROOT/sbin/poweroff $ROOT/bin/encre
 
 tar -C $ROOT -cf build/rootfs.tar .
 du -sh $ROOT
