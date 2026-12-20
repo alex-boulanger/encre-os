@@ -5,12 +5,14 @@
 #include <string>
 #include <unistd.h>
 #include "views/artwork.h"
-#include "views/gray_chart.h"
 #include "views/settings.h"
 #include "device.h"
 #include "power.h"
 #include "schedule.h"
+#include "storage.h"
 #include "screen.h"
+
+static const char* SETTINGS_FILE = "/data/settings.txt";
 
 // Today, like "19/12", in the time zone set by os/init.
 static std::string date_label() {
@@ -56,7 +58,11 @@ static Next show_settings(Settings& settings) {
             Input input = input_wait(3600, true);
             if (input.kind == Input::LongPress) return Next::PowerOff;
             if (input.kind != Input::Tap) continue;
-            if (START_BUTTON.contains(input.x, input.y)) return Next::Artwork;
+            if (START_BUTTON.contains(input.x, input.y)) {
+                if (!save_settings(settings, SETTINGS_FILE)) log_line(0, "settings not saved");
+                sync();  // on the card right away, in case the power goes out
+                return Next::Artwork;
+            }
             changed = tap_settings(settings, input.x, input.y);
         }
     }
@@ -99,7 +105,7 @@ static Next show_artwork(int cycle, uint32_t seed, long target, const Settings& 
 }
 
 // Usage: encre [seconds]. With a number, the artwork changes at that interval
-// instead of following the settings, after a first test card: handy for tests.
+// instead of following the settings: handy for tests.
 int main(int argc, char** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);  // write the log immediately
 
@@ -112,19 +118,12 @@ int main(int argc, char** argv) {
     blink_off();
 
     Settings settings;
+    load_settings(settings, SETTINGS_FILE);  // the last choices, or the defaults
     const bool has_touch = touch_open();
     Next next = has_touch ? Next::Settings : Next::Artwork;
     int cycle = 0;
     long target = 0;
     uint32_t seed = 0;
-    if (test_interval) {
-        Canvas chart(SCREEN_WIDTH, SCREEN_HEIGHT);
-        draw_gray_chart(chart);
-        if (!screen_show(chart)) return 1;
-        touch_forget();
-        // One minute, or until a tap or a short press.
-        if (input_wait(60, true).kind == Input::LongPress) next = Next::PowerOff;
-    }
     while (next != Next::PowerOff && next != Next::Error) {
         if (next == Next::Settings && has_touch) { next = show_settings(settings); continue; }
         if (next != Next::Redraw) {

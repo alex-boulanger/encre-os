@@ -26,11 +26,11 @@ Tout le logiciel est sur la carte. La liseuse seule n'a rien à démarrer.
 │ zone cachée (24 Mo)          │     │ zone cachée                  │
 │   U-Boot                     │ ──> │   copiée de la carte Kobo    │
 │   config matérielle          │     │                              │
-│   kernel, à 1 Mo du début    │     │   kernel Kobo, puis le nôtre │
+│   kernel, à 1 Mo du début    │     │   notre kernel               │
 │   données de l'écran         │     │                              │
 ├──────────────────────────────┤     ├──────────────────────────────┤
 │ 1 : système + Nickel         │     │ 1 : init + BusyBox + encre   │
-│ 2 : restauration             │     │ 2 : logs, puis réglages      │
+│ 2 : restauration             │     │ 2 : logs et réglages         │
 │ 3 : livres                   │     └──────────────────────────────┘
 └──────────────────────────────┘
 ```
@@ -112,13 +112,25 @@ Le tableau, sur le système Kobo :
 Notre OS :
 
 - [x] Un système minimal (1,5 Mo, contre 173 Mo chez Kobo), essayé dans Docker
-- [x] Notre kernel compilé : `3.0.35-encrier`, 1,8 Mo, jamais démarré
-- [ ] Démarrer notre système avec le kernel Kobo
-- [ ] Démarrer notre système avec notre kernel
+- [x] Notre kernel compilé : `3.0.35-encrier`, 1,8 Mo
+- [x] Démarrer notre système avec le kernel Kobo, puis avec le nôtre
+- [x] Écran de réglages tactile : date, fréquence, lancement
+- [x] Une nuit de test : 762 réveils à l'heure sur 762, charge vérifiée
+- [x] Cinq œuvres : `arcs`, `density`, `loops`, `metal`, `tension`
+- [ ] Consommation en veille : test de quelques jours, une œuvre par heure
+- [ ] S'éteindre vraiment entre deux œuvres (le kernel coupe le réveil, à modifier)
 - [ ] Un terminal par USB pour débugger
-- [ ] Charge vérifiée, consommation mesurée sur une nuit
-- [ ] Écran de réglages : date, fréquence, lancement
-- [ ] Les œuvres
+
+## Les œuvres
+
+Une date donne une **graine**, et la graine décide de tout : quelle œuvre, puis chaque
+détail. Même graine, même image, même après un redémarrage. Rien n'est stocké.
+
+Une œuvre = un fichier dans `src/art/works/` et une ligne dans `src/art/gallery.h`. Les
+outils communs (formes, bruit de Perlin, machine à écrire) sont dans `src/art/tools/`.
+
+**Une œuvre, une idée.** Les mélanger toutes dans une même image était horrible. Et un
+beau croquis ne suffit pas : il faut que l'œuvre change vraiment d'une graine à l'autre.
 
 ## Choix techniques
 
@@ -134,7 +146,8 @@ Notre OS :
 ## Commandes
 
 ```sh
-make preview    # aperçu du tableau sur le Mac
+make preview    # chaque œuvre, sur le Mac
+make gallery    # toutes les œuvres, 5 graines chacune
 make os         # construit notre système
 make os-shell   # entre dedans, sur le Mac
 make kernel     # compile le kernel

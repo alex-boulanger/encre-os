@@ -42,8 +42,10 @@ original card safe: it is the way back to a normal e-reader.
 ## Usage
 
 ```sh
-make preview             # draw both screens on the Mac: build/*.png
-make preview SEED=42     # same, with another artwork
+make preview             # draw every artwork on the Mac: build/artworks/*.png
+make preview SEED=42     # same, with another seed
+make preview ART=tension # only the artwork you choose
+make gallery             # every artwork with 5 seeds each: build/gallery.png
 make image               # build the system and the card image
 make flash DISK=diskN    # write it to the card (erases everything on it)
 ```

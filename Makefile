@@ -10,20 +10,28 @@ ARM_RUN := docker run --rm --platform linux/arm/v7 -v "$(CURDIR)":/work -w /work
 
 # --- The artwork, on the Mac
 
-# Draw the screens to build/artwork.png and build/settings.png, and a gray test card.
+# Draw every artwork to build/artworks/, and the settings screen to build/settings.png.
 # The seed is today by default. Try others: make preview SEED=42
+# Only one artwork: make preview ART=tension SEED=42
 SEED := $(shell date +%Y%m%d00)
 preview: font
 	clang++ $(FLAGS) src/preview.cpp src/text.cpp -o build/preview
-	build/preview build $(SEED)
-	sips -s format png build/artwork.pgm --out build/artwork.png
+	rm -rf build/artworks && mkdir -p build/artworks
+	build/preview build $(SEED) $(ART)
+	sips -s format png build/artworks/*.pgm --out build/artworks
+	rm build/artworks/*.pgm
 	sips -s format png build/settings.pgm --out build/settings.png
-	sips -s format png build/grays.pgm --out build/grays.png
 
-# Turn the font into C++ code, so that it ends up inside the binary
+# Every artwork with 5 seeds each, side by side: build/gallery.png
+gallery: font
+	clang++ $(FLAGS) src/preview.cpp src/text.cpp -o build/preview
+	build/preview build $(SEED) gallery
+	sips -s format png build/gallery.pgm --out build/gallery.png
+
+# Turn the fonts into C++ code, so that they end up inside the binary
 font:
 	mkdir -p build
-	cd assets && xxd -i font.ttf | sed 's/^unsigned/static const unsigned/' > ../build/font.h
+	cd assets && (xxd -i font.ttf; xxd -i typewriter.ttf) | sed 's/^unsigned/static const unsigned/' > ../build/font.h
 
 # --- The system
 
@@ -59,4 +67,4 @@ image: os
 flash: image
 	@sh os/flash.sh $(DISK)
 
-.PHONY: preview font app os os-shell kernel image flash
+.PHONY: preview gallery font app os os-shell kernel image flash

@@ -1,3 +1,4 @@
+.vscode/
 build/
 *.img
 .DS_Store
